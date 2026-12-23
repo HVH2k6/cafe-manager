@@ -47,7 +47,30 @@
                     </button>
                 </div>
 
-                <nav x-ref="tabs" class="flex gap-1 overflow-x-auto border-b border-stone-200 px-3 [scrollbar-width:none]" aria-label="Danh mục">
+                <div class="px-3 pb-2.5">
+                    <div class="relative">
+                        <x-icon name="search" class="pointer-events-none absolute top-1/2 left-3.5 size-4.5 -translate-y-1/2 text-stone-400" />
+                        <input
+                            type="search"
+                            x-model="search"
+                            placeholder="Tìm món, combo…"
+                            aria-label="Tìm món"
+                            class="h-10 w-full rounded-xl border border-stone-200 bg-white pr-9 pl-10 text-sm focus:border-latte focus:ring-3 focus:ring-latte/15 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                        >
+                        <button
+                            type="button"
+                            x-cloak
+                            x-show="search.length > 0"
+                            x-on:click="search = ''"
+                            class="absolute top-1/2 right-2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-stone-400 hover:bg-stone-100 hover:text-stone-600"
+                            aria-label="Xóa tìm kiếm"
+                        >
+                            <x-icon name="x" class="size-4" />
+                        </button>
+                    </div>
+                </div>
+
+                <nav x-ref="tabs" x-show="! isSearching" class="flex gap-1 overflow-x-auto border-b border-stone-200 px-3 [scrollbar-width:none]" aria-label="Danh mục">
                     <template x-if="favoriteProducts.length">
                         <button type="button" data-tab="favorites" x-on:click="scrollToCategory('favorites')" :class="activeCategory === 'favorites' ? 'border-amber-500 text-ink' : 'border-transparent text-stone-600'" class="shrink-0 border-b-2 px-3 py-3 font-semibold whitespace-nowrap">Yêu thích</button>
                     </template>
@@ -76,9 +99,16 @@
                     <p class="py-16 text-center text-stone-600">Menu đang được cập nhật. Vui lòng gọi nhân viên.</p>
                 </template>
 
+                <template x-if="isSearching && ! filteredCategories.length && ! filteredBundles.length">
+                    <div class="py-16 text-center">
+                        <p class="text-stone-600" x-text="'Không tìm thấy món phù hợp với “' + search.trim() + '”.'"></p>
+                        <button type="button" x-on:click="search = ''" class="mt-3 rounded-xl bg-stone-100 px-4 py-2 text-sm font-semibold text-ink hover:bg-stone-200">Xóa tìm kiếm</button>
+                    </div>
+                </template>
+
                 {{-- Favourites (remembered on this phone) --}}
-                <template x-if="favoriteProducts.length">
-                    <section id="category-favorites" data-category-section="favorites" class="scroll-mt-32">
+                <template x-if="! isSearching && favoriteProducts.length">
+                    <section id="category-favorites" data-category-section="favorites" class="scroll-mt-44">
                         <h2 class="text-xl font-bold">Yêu thích</h2>
                         <div class="mt-3 flex flex-col gap-4">
                             <template x-for="product in favoriteProducts" :key="'fav-' + product.id">
@@ -89,14 +119,14 @@
                 </template>
 
                 {{-- Combos --}}
-                <template x-if="bundles.length">
-                    <section id="category-bundles" data-category-section="bundles" class="scroll-mt-32">
+                <template x-if="filteredBundles.length">
+                    <section id="category-bundles" data-category-section="bundles" class="scroll-mt-44">
                         <div class="flex items-baseline justify-between">
                             <h2 class="text-xl font-bold">Combo tiết kiệm</h2>
-                            <span class="text-sm text-stone-500" x-text="bundles.length + ' combo'"></span>
+                            <span class="text-sm text-stone-500" x-text="filteredBundles.length + ' combo'"></span>
                         </div>
                         <div class="-mx-4 mt-3 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
-                            <template x-for="bundle in bundles" :key="bundle.id">
+                            <template x-for="bundle in filteredBundles" :key="bundle.id">
                                 <article class="w-64 shrink-0 snap-start overflow-hidden rounded-2xl border border-stone-200 bg-white">
                                     <button type="button" x-on:click="openBundle(bundle)" class="relative block h-28 w-full bg-cream/70">
                                         <template x-if="bundle.image"><img :src="bundle.image" :alt="bundle.name" class="size-full object-cover"></template>
@@ -127,8 +157,8 @@
                 </template>
 
                 {{-- Categories --}}
-                <template x-for="category in categories" :key="category.id">
-                    <section :id="'category-' + category.id" :data-category-section="category.id" class="scroll-mt-32">
+                <template x-for="category in filteredCategories" :key="category.id">
+                    <section :id="'category-' + category.id" :data-category-section="category.id" class="scroll-mt-44">
                         <div class="flex items-baseline justify-between">
                             <h2 class="text-xl font-bold" x-text="category.name"></h2>
                             <span class="text-sm text-stone-500" x-text="category.products.length + ' món'"></span>

@@ -21,6 +21,12 @@ const readFavorites = () => {
 
 const lineKey = (line) => [line.type, line.id, [...(line.variant_ids ?? [])].sort((a, b) => a - b).join('.'), (line.note ?? '').trim()].join('|');
 
+const normalizeText = (value) => String(value ?? '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd');
+
 const viewFromHash = () => (['cart', 'checkout'].includes(window.location.hash.slice(1)) ? window.location.hash.slice(1) : 'menu');
 
 export function registerQrMenu(Alpine) {
@@ -32,6 +38,7 @@ export function registerQrMenu(Alpine) {
         cart: [],
         sheet: null,
         activeCategory: null,
+        search: '',
         favorites: readFavorites(),
         customerName: config.cart.customerName ?? '',
         paymentMethod: config.paymentMethods[0]?.value ?? 'cash',
@@ -107,6 +114,41 @@ export function registerQrMenu(Alpine) {
 
         isSoldOut(product) {
             return product.stock !== null && product.stock !== undefined && product.stock <= 0;
+        },
+
+        get isSearching() {
+            return normalizeText(this.search.trim()) !== '';
+        },
+
+        matchesSearch(...fields) {
+            const term = normalizeText(this.search.trim());
+
+            if (! term) {
+                return true;
+            }
+
+            return fields.some((field) => normalizeText(field).includes(term));
+        },
+
+        get filteredBundles() {
+            if (! this.isSearching) {
+                return this.bundles;
+            }
+
+            return this.bundles.filter((bundle) => this.matchesSearch(bundle.name, bundle.contents));
+        },
+
+        get filteredCategories() {
+            if (! this.isSearching) {
+                return this.categories;
+            }
+
+            return this.categories
+                .map((category) => ({
+                    ...category,
+                    products: category.products.filter((product) => this.matchesSearch(product.name, product.description)),
+                }))
+                .filter((category) => category.products.length > 0);
         },
 
         get favoriteProducts() {
