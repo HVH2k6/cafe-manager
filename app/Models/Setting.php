@@ -32,6 +32,11 @@ class Setting extends Model
 
     public const QR_HISTORY_MAX = 120;
 
+    /** Bounds for max quantity per item when inventory is not tracked. */
+    public const MAX_QUANTITY_MIN = 1;
+
+    public const MAX_QUANTITY_MAX = 999;
+
     protected $primaryKey = 'key';
 
     protected $keyType = 'string';
@@ -59,6 +64,7 @@ class Setting extends Model
             'opening_time' => '07:00',
             'closing_time' => '22:00',
             'qr_history_minutes' => 20,
+            'max_quantity_per_item' => 20,
         ];
     }
 

@@ -4,6 +4,7 @@ use App\Models\DiningTable;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductBundle;
+use App\Models\Setting;
 use App\OrderStatus;
 use App\TableStatus;
 
@@ -212,5 +213,19 @@ describe('stock', function () {
         $this->actingAs(owner())
             ->post(route('orders.store'), ['order_type' => 'takeaway', 'items' => [productLine($bread)]])
             ->assertSessionHasErrors(['items' => '“Bánh mì” đã hết hàng.']);
+    });
+
+    test('untracked products follow the max_quantity_per_item setting while stocked products can exceed it up to stock', function () {
+        Setting::putMany(['max_quantity_per_item' => 5]);
+        $coffee = Product::factory()->create(['name' => 'Cà phê']);
+        $bread = Product::factory()->stocked(onHand: 12)->create(['name' => 'Bánh mì']);
+
+        $this->actingAs(owner())
+            ->post(route('orders.store'), ['order_type' => 'takeaway', 'items' => [productLine($coffee, 6)]])
+            ->assertSessionHasErrors('items.0.quantity');
+
+        $this->actingAs(owner())
+            ->post(route('orders.store'), ['order_type' => 'takeaway', 'items' => [productLine($bread, 10)]])
+            ->assertSessionHasNoErrors();
     });
 });

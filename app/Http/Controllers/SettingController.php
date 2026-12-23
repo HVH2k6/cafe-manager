@@ -31,6 +31,7 @@ class SettingController extends Controller
             'opening_time' => ['required', 'date_format:H:i'],
             'closing_time' => ['required', 'date_format:H:i'],
             'qr_history_minutes' => ['required', 'integer', 'min:'.Setting::QR_HISTORY_MIN, 'max:'.Setting::QR_HISTORY_MAX],
+            'max_quantity_per_item' => ['required', 'integer', 'min:'.Setting::MAX_QUANTITY_MIN, 'max:'.Setting::MAX_QUANTITY_MAX],
         ], [
             'cafe_name.required' => 'Vui lòng nhập tên quán.',
             'cafe_phone.regex' => 'Số điện thoại chỉ gồm số và các ký tự + ( ) - .',
@@ -38,6 +39,8 @@ class SettingController extends Controller
             'closing_time.date_format' => 'Giờ không hợp lệ (HH:MM).',
             'qr_history_minutes.min' => 'Tối thiểu :min phút.',
             'qr_history_minutes.max' => 'Tối đa :max phút.',
+            'max_quantity_per_item.min' => 'Tối thiểu :min món.',
+            'max_quantity_per_item.max' => 'Tối đa :max món.',
         ]);
 
         $before = Setting::values();
@@ -63,5 +66,6 @@ class SettingController extends Controller
         'opening_time' => 'giờ mở cửa',
         'closing_time' => 'giờ đóng cửa',
         'qr_history_minutes' => 'thời gian giữ lịch sử QR',
+        'max_quantity_per_item' => 'số lượng tối đa mỗi món',
     ];
 }

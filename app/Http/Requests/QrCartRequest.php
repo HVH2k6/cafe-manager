@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesOrderLineQuantities;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -12,10 +13,10 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class QrCartRequest extends FormRequest
 {
+    use ValidatesOrderLineQuantities;
+
     /** Tighter than the staff POS: customers are anonymous. */
     public const MAX_LINES = 30;
-
-    public const MAX_QUANTITY = 20;
 
     /**
      * The session token in the URL is the customer's proof (checked by the route).
@@ -47,7 +48,7 @@ class QrCartRequest extends FormRequest
         return [
             'items.*.type' => ['required', 'in:product,bundle'],
             'items.*.id' => ['required', 'integer'],
-            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:'.self::MAX_QUANTITY],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.variant_ids' => ['nullable', 'array', 'max:10'],
             'items.*.variant_ids.*' => ['integer'],
             'items.*.note' => ['nullable', 'string', 'max:255'],
@@ -72,7 +73,6 @@ class QrCartRequest extends FormRequest
             'items.min' => 'Giỏ hàng đang trống.',
             'items.max' => 'Một lần gọi tối đa '.self::MAX_LINES.' món.',
             'items.*.quantity.min' => 'Số lượng tối thiểu là 1.',
-            'items.*.quantity.max' => 'Mỗi món tối đa '.self::MAX_QUANTITY.' phần. Cần nhiều hơn, vui lòng gọi nhân viên.',
             'items.*.note.max' => 'Ghi chú món tối đa 255 ký tự.',
         ];
     }

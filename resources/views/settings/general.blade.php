@@ -82,6 +82,20 @@
                 </div>
                 @error('qr_history_minutes') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
             </section>
+
+            <section class="rounded-xl border border-stone-200 bg-white p-6">
+                <h2 class="text-lg font-bold">Giới hạn số lượng gọi món</h2>
+                <p class="mt-1 text-sm text-stone-600">
+                    Số phần tối đa khách hoặc nhân viên được gọi trên mỗi món đối với các món không quản lý tồn kho.
+                    Các món có quản lý kho sẽ giới hạn theo số lượng tồn kho hiện có.
+                </p>
+                <div class="mt-5 flex items-center gap-3">
+                    <label for="max_quantity_per_item" class="sr-only">Số lượng tối đa mỗi món</label>
+                    <input id="max_quantity_per_item" name="max_quantity_per_item" type="number" min="{{ \App\Models\Setting::MAX_QUANTITY_MIN }}" max="{{ \App\Models\Setting::MAX_QUANTITY_MAX }}" value="{{ old('max_quantity_per_item', $settings['max_quantity_per_item']) }}" required class="w-28 font-mono {{ $input }}">
+                    <span class="text-stone-600">món <span class="text-sm">(từ {{ \App\Models\Setting::MAX_QUANTITY_MIN }} đến {{ \App\Models\Setting::MAX_QUANTITY_MAX }})</span></span>
+                </div>
+                @error('max_quantity_per_item') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+            </section>
         </fieldset>
 
         @if ($canEdit)

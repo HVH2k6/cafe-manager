@@ -11,6 +11,7 @@ use App\Models\QrCode;
 use App\Models\QrNotification;
 use App\Models\QrOperatingHour;
 use App\Models\QrSession;
+use App\Models\Setting;
 use App\Models\User;
 use App\OrderStatus;
 use App\PaymentMethod;
@@ -519,5 +520,29 @@ describe('staff QR codes', function () {
 
         expect(QrCode::count())->toBe(3);
         $this->actingAs(owner())->get(route('tables.qr.index'))->assertOk()->assertSee('Quét để xem menu');
+    });
+});
+
+describe('quantity limits', function () {
+    test('untracked products are capped at the admin setting while stocked products use their inventory', function () {
+        Setting::putMany(['max_quantity_per_item' => 5]);
+        $session = startQrSession(qrCodeForTable());
+
+        $untracked = Product::factory()->create(['name' => 'Trà đào']);
+        $stocked = Product::factory()->stocked(onHand: 12)->create(['name' => 'Bánh mì']);
+
+        $this->putJson(route('qr.cart.update', $session), ['items' => [productLine($untracked, 6)]])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('items.0.quantity');
+
+        $this->putJson(route('qr.cart.update', $session), ['items' => [productLine($stocked, 12)]])
+            ->assertNoContent();
+
+        $this->putJson(route('qr.cart.update', $session), ['items' => [productLine($stocked, 13)]])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('items.0.quantity');
+
+        $this->postJson(route('qr.orders.store', $session), qrCheckout([productLine($stocked, 12)]))
+            ->assertCreated();
     });
 });

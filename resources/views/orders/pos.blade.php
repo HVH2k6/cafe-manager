@@ -7,6 +7,7 @@
     <script type="application/json" id="pos-data">
         {!! json_encode([
             'menu' => $menu,
+            'maxQuantity' => (int) \App\Models\Setting::get('max_quantity_per_item'),
             'oldItems' => array_values(old('items', [])),
         ], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) !!}
     </script>
@@ -199,7 +200,7 @@
                         <span class="text-xs font-semibold tracking-wide text-stone-600 uppercase">Số lượng</span>
                         <div class="flex items-center gap-1 rounded-lg bg-stone-100 p-1">
                             <button type="button" data-pos-dialog-step="-1" class="flex size-9 items-center justify-center rounded-md bg-white text-lg font-semibold" aria-label="Bớt">−</button>
-                            <span data-pos-dialog-quantity class="w-10 text-center font-mono font-semibold">1</span>
+                            <input type="number" inputmode="numeric" min="1" data-pos-dialog-quantity value="1" class="w-12 bg-transparent text-center font-mono font-semibold focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" aria-label="Số lượng">
                             <button type="button" data-pos-dialog-step="1" class="flex size-9 items-center justify-center rounded-md bg-latte text-lg font-semibold text-white" aria-label="Thêm">+</button>
                         </div>
                     </div>

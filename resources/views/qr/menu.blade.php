@@ -9,7 +9,7 @@
     $config = [
         'menu' => $menu,
         'cart' => $cart,
-        'maxQuantity' => \App\Http\Requests\QrCartRequest::MAX_QUANTITY,
+        'maxQuantity' => (int) \App\Models\Setting::get('max_quantity_per_item'),
         'paymentMethods' => $paymentMethods->map(fn (\App\PaymentMethod $method): array => [
             'value' => $method->value,
             'label' => $method->forCustomers()[0],
@@ -204,8 +204,19 @@
                                     <div class="mt-3 flex items-center justify-between">
                                         <div class="flex items-center rounded-xl bg-stone-100 p-1">
                                             <button type="button" x-on:click="changeQuantity(line, -1)" :disabled="line.quantity <= 1" class="flex size-9 items-center justify-center rounded-lg disabled:opacity-40" aria-label="Bớt 1"><x-icon name="minus" class="size-4" /></button>
-                                            <span class="w-8 text-center font-mono font-semibold" x-text="line.quantity"></span>
-                                            <button type="button" x-on:click="changeQuantity(line, 1)" class="flex size-9 items-center justify-center rounded-lg" aria-label="Thêm 1"><x-icon name="plus" class="size-4" /></button>
+                                            <input
+                                                type="number"
+                                                inputmode="numeric"
+                                                min="1"
+                                                :max="maxFor(line)"
+                                                :value="line.quantity"
+                                                x-on:change="setQuantity(line, $event.target.value, $event.target)"
+                                                x-on:blur="setQuantity(line, $event.target.value, $event.target)"
+                                                x-on:keydown.enter.prevent="$event.target.blur()"
+                                                class="w-10 bg-transparent text-center font-mono font-semibold focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                                :aria-label="'Số lượng ' + info(line).name"
+                                            >
+                                            <button type="button" x-on:click="changeQuantity(line, 1)" :disabled="line.quantity >= maxFor(line)" class="flex size-9 items-center justify-center rounded-lg disabled:opacity-40" aria-label="Thêm 1"><x-icon name="plus" class="size-4" /></button>
                                         </div>
                                         <button type="button" x-on:click="remove(line)" class="flex size-10 items-center justify-center rounded-lg text-red-600 hover:bg-red-50" :aria-label="'Bỏ ' + info(line).name">
                                             <x-icon name="trash" class="size-5" />
@@ -379,9 +390,20 @@
                         <div class="mt-6 flex items-center justify-between">
                             <span class="text-sm font-bold tracking-wide text-latte-dark uppercase">Số lượng</span>
                             <div class="flex items-center gap-1 rounded-xl bg-stone-100 p-1">
-                                <button type="button" x-on:click="sheet.quantity = Math.max(1, sheet.quantity - 1)" class="flex size-11 items-center justify-center rounded-lg bg-white shadow-sm" aria-label="Bớt 1"><x-icon name="minus" class="size-5" /></button>
-                                <span class="w-10 text-center font-mono text-lg font-semibold" x-text="sheet.quantity"></span>
-                                <button type="button" x-on:click="sheet.quantity = Math.min({{ \App\Http\Requests\QrCartRequest::MAX_QUANTITY }}, sheet.quantity + 1)" class="flex size-11 items-center justify-center rounded-lg bg-latte text-white" aria-label="Thêm 1"><x-icon name="plus" class="size-5" /></button>
+                                <button type="button" x-on:click="sheet.quantity = Math.max(1, sheet.quantity - 1)" :disabled="sheet.quantity <= 1" class="flex size-11 items-center justify-center rounded-lg bg-white shadow-sm disabled:opacity-40" aria-label="Bớt 1"><x-icon name="minus" class="size-5" /></button>
+                                <input
+                                    type="number"
+                                    inputmode="numeric"
+                                    min="1"
+                                    :max="maxForItem(sheet.type, sheet.item)"
+                                    :value="sheet.quantity"
+                                    x-on:change="setSheetQuantity($event.target.value, $event.target)"
+                                    x-on:blur="setSheetQuantity($event.target.value, $event.target)"
+                                    x-on:keydown.enter.prevent="$event.target.blur()"
+                                    class="w-12 bg-transparent text-center font-mono text-lg font-semibold focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                                    aria-label="Số lượng"
+                                >
+                                <button type="button" x-on:click="sheet.quantity = Math.min(Math.max(1, maxForItem(sheet.type, sheet.item)), sheet.quantity + 1)" :disabled="sheet.quantity >= maxForItem(sheet.type, sheet.item)" class="flex size-11 items-center justify-center rounded-lg bg-latte text-white disabled:opacity-40" aria-label="Thêm 1"><x-icon name="plus" class="size-5" /></button>
                             </div>
                         </div>
                     </div>

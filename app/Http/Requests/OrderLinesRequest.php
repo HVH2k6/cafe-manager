@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesOrderLineQuantities;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -11,6 +12,8 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class OrderLinesRequest extends FormRequest
 {
+    use ValidatesOrderLineQuantities;
+
     /**
      * Access is enforced by the route's `can:orders.*` middleware.
      */
@@ -30,7 +33,7 @@ class OrderLinesRequest extends FormRequest
             'items' => ['required', 'array', 'min:1', 'max:50'],
             'items.*.type' => ['required', 'in:product,bundle'],
             'items.*.id' => ['required', 'integer'],
-            'items.*.quantity' => ['required', 'integer', 'min:1', 'max:99'],
+            'items.*.quantity' => ['required', 'integer', 'min:1'],
             'items.*.variant_ids' => ['nullable', 'array', 'max:10'],
             'items.*.variant_ids.*' => ['integer'],
             'items.*.note' => ['nullable', 'string', 'max:255'],
@@ -47,7 +50,6 @@ class OrderLinesRequest extends FormRequest
             'items.min' => 'Chưa có món nào trong đơn.',
             'items.max' => 'Một đơn tối đa 50 dòng món.',
             'items.*.quantity.min' => 'Số lượng tối thiểu là 1.',
-            'items.*.quantity.max' => 'Số lượng tối đa là 99.',
             'items.*.note.max' => 'Ghi chú món tối đa 255 ký tự.',
         ];
     }

@@ -11,6 +11,7 @@ const formatVnd = (amount) => `${Math.round(amount).toLocaleString('vi-VN')} đ`
 
 export function initPos(root) {
     const data = JSON.parse(document.getElementById('pos-data').textContent);
+    const maxNonStock = Number(data.maxQuantity ?? 20);
     const products = new Map();
     data.menu.categories.forEach((category) => category.products.forEach((product) => products.set(product.id, product)));
     const bundles = new Map(data.menu.bundles.map((bundle) => [bundle.id, bundle]));
@@ -35,9 +36,21 @@ export function initPos(root) {
         return product.price + variantsOf(product, line.variantIds).reduce((sum, option) => sum + option.priceModifier, 0);
     };
 
-    const quantityInCart = (productId) => cart
-        .filter((line) => line.type === 'product' && line.id === productId)
+    const quantityInCart = (type, id, excludeKey = null) => cart
+        .filter((line) => line.type === type && line.id === id && line.key !== excludeKey)
         .reduce((sum, line) => sum + line.quantity, 0);
+
+    const maxFor = (type, item, excludeKey = null) => {
+        if (item.stock !== null && item.stock !== undefined) {
+            return Math.max(0, item.stock - quantityInCart(type, item.id, excludeKey));
+        }
+
+        return maxNonStock;
+    };
+
+    const limitMessage = (item, max) => (item.stock !== null && item.stock !== undefined
+        ? (max > 0 ? `“${item.name}” chỉ còn ${item.stock}.` : `“${item.name}” đã hết hàng.`)
+        : `“${item.name}” chỉ được gọi tối đa ${max} phần.`);
 
     const showWarning = (message) => {
         warning.textContent = message;
@@ -51,14 +64,16 @@ export function initPos(root) {
             return;
         }
 
-        if (type === 'product' && item.stock !== null && quantityInCart(id) + quantity > item.stock) {
-            showWarning(`“${item.name}” chỉ còn ${item.stock}.`);
+        const key = [type, id, [...variantIds].sort().join('-'), note.trim()].join('|');
+        const existing = cart.find((line) => line.key === key);
+        const max = maxFor(type, item, existing?.key ?? null);
+        const currentQty = existing ? existing.quantity : 0;
+
+        if (currentQty + quantity > max) {
+            showWarning(limitMessage(item, max));
 
             return;
         }
-
-        const key = [type, id, [...variantIds].sort().join('-'), note.trim()].join('|');
-        const existing = cart.find((line) => line.key === key);
 
         if (existing) {
             existing.quantity += quantity;
@@ -77,14 +92,13 @@ export function initPos(root) {
             return;
         }
 
-        if (delta > 0 && line.type === 'product') {
-            const product = products.get(line.id);
+        const item = line.type === 'bundle' ? bundles.get(line.id) : products.get(line.id);
+        const max = maxFor(line.type, item, line.key);
 
-            if (product.stock !== null && quantityInCart(line.id) + delta > product.stock) {
-                showWarning(`“${product.name}” chỉ còn ${product.stock}.`);
+        if (delta > 0 && line.quantity + delta > max) {
+            showWarning(limitMessage(item, max));
 
-                return;
-            }
+            return;
         }
 
         line.quantity += delta;
@@ -93,12 +107,39 @@ export function initPos(root) {
         render();
     }
 
+    function setQuantity(key, rawValue) {
+        const line = cart.find((candidate) => candidate.key === key);
+
+        if (! line) {
+            return;
+        }
+
+        const item = line.type === 'bundle' ? bundles.get(line.id) : products.get(line.id);
+        const max = maxFor(line.type, item, line.key);
+        const parsed = Number.parseInt(String(rawValue).trim(), 10);
+
+        if (Number.isNaN(parsed) || parsed < 1) {
+            line.quantity = 1;
+            showWarning('');
+        } else if (parsed > max) {
+            line.quantity = Math.max(1, max);
+            showWarning(limitMessage(item, max));
+        } else {
+            line.quantity = parsed;
+            showWarning('');
+        }
+
+        render();
+    }
+
     function render() {
         const count = cart.reduce((sum, line) => sum + line.quantity, 0);
         const total = cart.reduce((sum, line) => sum + unitPrice(line) * line.quantity, 0);
 
         cartList.innerHTML = cart.map((line) => {
-            const name = line.type === 'bundle' ? bundles.get(line.id).name : products.get(line.id).name;
+            const item = line.type === 'bundle' ? bundles.get(line.id) : products.get(line.id);
+            const name = item.name;
+            const max = Math.max(1, maxFor(line.type, item, line.key));
             const details = [
                 line.type === 'bundle' ? `Combo: ${bundles.get(line.id).contents}` : '',
                 line.type === 'product' ? variantsOf(products.get(line.id), line.variantIds).map((option) => option.value).join(' · ') : '',
@@ -113,7 +154,7 @@ export function initPos(root) {
                 </div>
                 <div class="flex items-center gap-1 rounded-lg bg-stone-100 p-0.5">
                     <button type="button" data-pos-step="-1" data-key="${escapeHtml(line.key)}" class="flex size-7 items-center justify-center rounded-md bg-white font-semibold" aria-label="Bớt ${escapeHtml(name)}">−</button>
-                    <span class="w-7 text-center font-mono text-sm font-semibold">${line.quantity}</span>
+                    <input type="number" inputmode="numeric" min="1" max="${max}" value="${line.quantity}" data-pos-qty data-key="${escapeHtml(line.key)}" class="w-10 bg-transparent text-center font-mono text-sm font-semibold focus:outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" aria-label="Số lượng ${escapeHtml(name)}">
                     <button type="button" data-pos-step="1" data-key="${escapeHtml(line.key)}" class="flex size-7 items-center justify-center rounded-md bg-white font-semibold" aria-label="Thêm ${escapeHtml(name)}">+</button>
                 </div>
             </li>`;
@@ -126,7 +167,9 @@ export function initPos(root) {
     }
 
     function refreshSubmit() {
-        const blockedByTable = ! root.querySelector('[data-pos-open-order]')?.hidden;
+        // The add-items page has no table picker, so there is no warning to block on.
+        const openOrderWarning = root.querySelector('[data-pos-open-order]');
+        const blockedByTable = openOrderWarning !== null && ! openOrderWarning.hidden;
 
         submit.disabled = cart.length === 0 || blockedByTable;
     }
@@ -163,10 +206,17 @@ export function initPos(root) {
 
     const chosenVariantIds = () => [...dialog.querySelectorAll('[data-pos-dialog-groups] input:checked')].map((input) => Number(input.value));
 
+    const dialogQuantityInput = dialog.querySelector('[data-pos-dialog-quantity]');
+
+    function dialogMax() {
+        return dialogProduct ? Math.max(1, maxFor('product', dialogProduct)) : maxNonStock;
+    }
+
     function refreshDialogPrice() {
         const price = unitPrice({ type: 'product', id: dialogProduct.id, variantIds: chosenVariantIds() });
 
-        dialog.querySelector('[data-pos-dialog-quantity]').textContent = dialogQuantity;
+        dialogQuantityInput.max = dialogMax();
+        dialogQuantityInput.value = dialogQuantity;
         dialog.querySelector('[data-pos-dialog-price]').textContent = formatVnd(price * dialogQuantity);
     }
 
@@ -193,9 +243,22 @@ export function initPos(root) {
         dialog.showModal();
     }
 
-    dialog.addEventListener('change', refreshDialogPrice);
+    dialog.addEventListener('change', (event) => {
+        if (event.target === dialogQuantityInput) {
+            const parsed = Number.parseInt(String(dialogQuantityInput.value).trim(), 10);
+            dialogQuantity = Number.isNaN(parsed) || parsed < 1 ? 1 : Math.min(dialogMax(), parsed);
+        }
+
+        refreshDialogPrice();
+    });
+    dialogQuantityInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            dialogQuantityInput.blur();
+        }
+    });
     dialog.querySelectorAll('[data-pos-dialog-step]').forEach((button) => button.addEventListener('click', () => {
-        dialogQuantity = Math.max(1, Math.min(99, dialogQuantity + Number(button.dataset.posDialogStep)));
+        dialogQuantity = Math.max(1, Math.min(dialogMax(), dialogQuantity + Number(button.dataset.posDialogStep)));
         refreshDialogPrice();
     }));
     dialog.addEventListener('close', () => {
@@ -223,6 +286,19 @@ export function initPos(root) {
 
         if (button) {
             changeQuantity(button.dataset.key, Number(button.dataset.posStep));
+        }
+    });
+    cartList.addEventListener('change', (event) => {
+        const input = event.target.closest('[data-pos-qty]');
+
+        if (input) {
+            setQuantity(input.dataset.key, input.value);
+        }
+    });
+    cartList.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && event.target.matches('[data-pos-qty]')) {
+            event.preventDefault();
+            event.target.blur();
         }
     });
 

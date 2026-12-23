@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Concerns\ValidatesOrderLineQuantities;
 use App\PaymentMethod;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -12,6 +13,8 @@ use Illuminate\Validation\Rule;
  */
 class SubmitQrOrderRequest extends FormRequest
 {
+    use ValidatesOrderLineQuantities;
+
     /**
      * How customers may say they will pay. Cash and card are collected at the
      * table; transfer and e-wallet are paid with the payOS VietQR code (any

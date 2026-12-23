@@ -51,9 +51,13 @@ class LoadMenu
                         ])->values()->all(),
                 ])->all(),
             ])->values()->all(),
-            'bundles' => ProductBundle::where('is_active', true)->with('items.product')->orderBy('display_order')->orderBy('name')->get()
+            'bundles' => ProductBundle::where('is_active', true)->with('items.product.inventory')->orderBy('display_order')->orderBy('name')->get()
                 ->map(function (ProductBundle $bundle): array {
                     $separately = (int) $bundle->items->sum(fn (ProductBundleItem $item): float => $item->quantity * (float) $item->product->selling_price);
+                    $stock = $bundle->items
+                        ->filter(fn (ProductBundleItem $item): bool => $item->product?->inventory !== null)
+                        ->map(fn (ProductBundleItem $item): int => intdiv(max(0, $item->product->inventory->availableQuantity()), max(1, $item->quantity)))
+                        ->min();
 
                     return [
                         'id' => $bundle->id,
@@ -63,6 +67,7 @@ class LoadMenu
                         'priceSeparately' => $separately,
                         'saving' => max(0, $separately - (int) $bundle->bundle_price),
                         'image' => $bundle->imageUrl(),
+                        'stock' => $stock,
                         'contents' => $bundle->items->map(fn (ProductBundleItem $item): string => ($item->quantity > 1 ? "{$item->quantity}× " : '').$item->product->name)->implode(', '),
                         'components' => $bundle->items->map(fn (ProductBundleItem $item): string => ($item->quantity > 1 ? "{$item->quantity}× " : '').$item->product->name)->values()->all(),
                     ];

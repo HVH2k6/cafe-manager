@@ -21,6 +21,7 @@ function settingsData(array $overrides = []): array
         'opening_time' => '06:30',
         'closing_time' => '23:00',
         'qr_history_minutes' => 15,
+        'max_quantity_per_item' => 20,
         ...$overrides,
     ];
 }
@@ -45,7 +46,8 @@ describe('settings', function () {
         $this->actingAs(owner())->put(route('settings.general.update'), settingsData())->assertSessionHasNoErrors();
 
         expect(config('app.cafe_name'))->toBe('Cà phê Mộc')
-            ->and(Setting::get('qr_history_minutes'))->toBe('15');
+            ->and(Setting::get('qr_history_minutes'))->toBe('15')
+            ->and(Setting::get('max_quantity_per_item'))->toBe('20');
 
         $order = placeOrder([[Product::factory()->create()]]);
 
@@ -67,6 +69,8 @@ describe('settings', function () {
         'bad time' => [['opening_time' => '25:00'], 'opening_time'],
         'history too short' => [['qr_history_minutes' => 1], 'qr_history_minutes'],
         'history too long' => [['qr_history_minutes' => 999], 'qr_history_minutes'],
+        'max quantity too small' => [['max_quantity_per_item' => 0], 'max_quantity_per_item'],
+        'max quantity too large' => [['max_quantity_per_item' => 1000], 'max_quantity_per_item'],
     ]);
 
     test('an overnight cafe is open after midnight on the dashboard', function () {

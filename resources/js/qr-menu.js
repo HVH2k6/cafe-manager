@@ -195,17 +195,95 @@ export function registerQrMenu(Alpine) {
         // ---------- Cart ----------
 
         addLine(line) {
+            const item = this.lookup(line);
             const key = lineKey(line);
             const existing = this.cart.find((candidate) => candidate.key === key);
+            const max = this.maxForItem(line.type, item, existing?.key ?? null);
 
-            if (existing) {
-                existing.quantity = Math.min(existing.quantity + line.quantity, config.maxQuantity);
-            } else {
-                this.cart.push({ ...line, key });
+            if (max <= 0) {
+                this.showToast(this.limitMessage(item, max));
+
+                return;
             }
 
-            this.showToast(`Đã thêm ${this.lookup(line).name} vào giỏ`);
+            if (existing) {
+                const wanted = existing.quantity + line.quantity;
+
+                if (wanted > max) {
+                    existing.quantity = max;
+                    this.showToast(this.limitMessage(item, max));
+                } else {
+                    existing.quantity = wanted;
+                    this.showToast(`Đã thêm ${item.name} vào giỏ`);
+                }
+            } else {
+                const qty = Math.max(1, Math.min(line.quantity, max));
+
+                this.cart.push({ ...line, quantity: qty, key });
+                this.showToast(line.quantity > max ? this.limitMessage(item, max) : `Đã thêm ${item.name} vào giỏ`);
+            }
+
             this.saveCart();
+        },
+
+        quantityInCart(type, id, excludeKey = null) {
+            return this.cart
+                .filter((line) => line.type === type && line.id === id && line.key !== excludeKey)
+                .reduce((sum, line) => sum + line.quantity, 0);
+        },
+
+        maxForItem(type, item, excludeKey = null) {
+            if (! item) {
+                return config.maxQuantity;
+            }
+
+            if (item.stock !== null && item.stock !== undefined) {
+                return Math.max(0, item.stock - this.quantityInCart(type, item.id, excludeKey));
+            }
+
+            return config.maxQuantity;
+        },
+
+        maxFor(line) {
+            return this.maxForItem(line.type, this.lookup(line), line.key);
+        },
+
+        limitMessage(item, max) {
+            if (item && item.stock !== null && item.stock !== undefined) {
+                return max > 0 ? `“${item.name}” chỉ còn ${item.stock}.` : `“${item.name}” đã hết hàng.`;
+            }
+
+            return `“${item?.name ?? 'Món này'}” chỉ được gọi tối đa ${max} phần.`;
+        },
+
+        parseQuantity(rawValue, max) {
+            const parsed = Number.parseInt(String(rawValue).trim(), 10);
+
+            if (Number.isNaN(parsed) || parsed < 1) {
+                return 1;
+            }
+
+            return Math.min(parsed, Math.max(1, max));
+        },
+
+        setSheetQuantity(rawValue, inputEl) {
+            if (! this.sheet) {
+                return;
+            }
+
+            const max = this.maxForItem(this.sheet.type, this.sheet.item);
+            const parsed = Number.parseInt(String(rawValue).trim(), 10);
+            const next = this.parseQuantity(rawValue, max);
+
+            if (! Number.isNaN(parsed) && max > 0 && parsed > max) {
+                this.showToast(this.limitMessage(this.sheet.item, max));
+            }
+
+            this.sheet.quantity = next;
+
+            if (inputEl) {
+                inputEl.value = next;
+            }
         },
 
         info(line) {
@@ -229,7 +307,35 @@ export function registerQrMenu(Alpine) {
         },
 
         changeQuantity(line, delta) {
-            line.quantity = Math.max(1, Math.min(config.maxQuantity, line.quantity + delta));
+            const item = this.lookup(line);
+            const max = this.maxFor(line);
+
+            if (delta > 0 && line.quantity + delta > max) {
+                this.showToast(this.limitMessage(item, max));
+
+                return;
+            }
+
+            line.quantity = Math.max(1, Math.min(Math.max(1, max), line.quantity + delta));
+            this.saveCart();
+        },
+
+        setQuantity(line, rawValue, inputEl) {
+            const item = this.lookup(line);
+            const max = this.maxFor(line);
+            const parsed = Number.parseInt(String(rawValue).trim(), 10);
+            const next = this.parseQuantity(rawValue, max);
+
+            if (! Number.isNaN(parsed) && max > 0 && parsed > max) {
+                this.showToast(this.limitMessage(item, max));
+            }
+
+            line.quantity = next;
+
+            if (inputEl) {
+                inputEl.value = next;
+            }
+
             this.saveCart();
         },
 
