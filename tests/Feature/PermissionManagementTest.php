@@ -64,6 +64,26 @@ describe('matrix', function () {
             ->and($owner->role->permissions()->count())->toBe(0);
     });
 
+    test('multiple roles can share the same permissions', function () {
+        $owner = owner();
+        $manager = Role::factory()->create(['name' => 'Quản lý']);
+        $waiter = Role::factory()->create(['name' => 'Phục vụ']);
+        $ordersView = Permission::factory()->key('orders.view')->create();
+
+        $this->actingAs($owner)
+            ->put(route('role-permissions.update'), [
+                'roles' => [
+                    $manager->id => [$ordersView->id],
+                    $waiter->id => [$ordersView->id],
+                ],
+            ])
+            ->assertRedirect(route('permissions.index'))
+            ->assertSessionHas('status', 'Đã lưu phân quyền.');
+
+        expect($manager->permissions()->pluck('id')->all())->toBe([$ordersView->id])
+            ->and($waiter->permissions()->pluck('id')->all())->toBe([$ordersView->id]);
+    });
+
     test('an unknown permission id is rejected', function () {
         $barista = Role::factory()->create();
 

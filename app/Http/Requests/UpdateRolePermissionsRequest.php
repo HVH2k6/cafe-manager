@@ -28,7 +28,7 @@ class UpdateRolePermissionsRequest extends FormRequest
         return [
             'roles' => ['nullable', 'array'],
             'roles.*' => ['array'],
-            'roles.*.*' => ['integer', 'distinct', 'exists:permission,id'],
+            'roles.*.*' => ['integer', 'exists:permission,id'],
         ];
     }
 
@@ -49,6 +49,6 @@ class UpdateRolePermissionsRequest extends FormRequest
      */
     public function permissionIdsFor(int $roleId): array
     {
-        return array_map('intval', $this->validated("roles.{$roleId}", []));
+        return array_values(array_unique(array_map('intval', $this->validated("roles.{$roleId}", []))));
     }
 }
